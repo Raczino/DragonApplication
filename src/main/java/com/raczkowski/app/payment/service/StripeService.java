@@ -142,10 +142,9 @@ public class StripeService {
 
         if (subscriptionRepository.findByUserId(userId).isEmpty()) {
             subscriptionService.createSubscriptionForUser(userId, planType);
+            subscriptionService.activateSubscription(userId);
+        } else {
+            subscriptionService.renewSubscription(userId, planType);
         }
-
-        subscriptionRepository.findByUserId(userId)
-                .filter(s -> !s.isActive())
-                .ifPresent(s -> subscriptionService.activateSubscription(userId));
     }
 }
