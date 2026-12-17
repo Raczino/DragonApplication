@@ -435,6 +435,7 @@ public class ModerationArticleServiceTest {
 
     @Test
     public void shouldReturnPendingArticlesForProvidedUser() {
+        when(permissionValidator.validateIfUserIsAdminOrModerator()).thenReturn(new AppUser());
         AppUser user = new AppUser();
         user.setId(21L);
         when(userService.getUserById(21L)).thenReturn(user);
@@ -459,6 +460,7 @@ public class ModerationArticleServiceTest {
 
     @Test
     public void shouldThrowWhenPendingArticlesUserNotFound() {
+        when(permissionValidator.validateIfUserIsAdminOrModerator()).thenReturn(new AppUser());
         when(userService.getUserById(404L)).thenReturn(null);
 
         ResponseException ex = assertThrows(ResponseException.class,
@@ -466,5 +468,17 @@ public class ModerationArticleServiceTest {
 
         assertEquals(ErrorMessages.USER_NOT_EXITS, ex.getMessage());
         verifyNoInteractions(articleToConfirmRepository);
+    }
+
+    @Test
+    public void shouldThrowWhenGetPendingArticlesWithoutPermission() {
+        when(permissionValidator.validateIfUserIsAdminOrModerator())
+                .thenThrow(new ResponseException(ErrorMessages.WRONG_PERMISSION));
+
+        ResponseException ex = assertThrows(ResponseException.class,
+                () -> moderationArticleService.getPendingArticlesForUser(21L, 1, 10, "postedDate", "desc"));
+
+        assertEquals(ErrorMessages.WRONG_PERMISSION, ex.getMessage());
+        verifyNoInteractions(articleToConfirmRepository, userService);
     }
 }

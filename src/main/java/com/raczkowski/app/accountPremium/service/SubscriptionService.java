@@ -97,7 +97,7 @@ public class SubscriptionService {
             throw new ResponseException(ErrorMessages.USER_NOT_EXITS);
         }
 
-        if (subscriptionRepository.findByUserId(user.getId()).isPresent()) {
+        if (subscriptionRepository.findByUserIdWithLock(user.getId()).isPresent()) {
             throw new ResponseException(ErrorMessages.USER_HAS_SUBSCRIPTION);
         }
 

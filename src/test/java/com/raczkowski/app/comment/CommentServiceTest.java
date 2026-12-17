@@ -386,11 +386,41 @@ public class CommentServiceTest {
     }
 
     @Test
-    public void shouldPinComment() {
-        // When
+    public void shouldPinCommentAsAdmin() {
+        AppUser admin = new AppUser();
+        admin.setId(1L);
+        admin.setUserRole(UserRole.ADMIN);
+        when(userService.getLoggedUser()).thenReturn(admin);
+
         commentService.pinComment(55L);
-        // Then
+
         verify(commentRepository).pinComment(55L);
+    }
+
+    @Test
+    public void shouldPinCommentAsModerator() {
+        AppUser mod = new AppUser();
+        mod.setId(2L);
+        mod.setUserRole(UserRole.MODERATOR);
+        when(userService.getLoggedUser()).thenReturn(mod);
+
+        commentService.pinComment(56L);
+
+        verify(commentRepository).pinComment(56L);
+    }
+
+    @Test
+    public void shouldThrowWhenRegularUserPinsComment() {
+        AppUser user = new AppUser();
+        user.setId(3L);
+        user.setUserRole(UserRole.USER);
+        when(userService.getLoggedUser()).thenReturn(user);
+
+        ResponseException ex = assertThrows(ResponseException.class,
+                () -> commentService.pinComment(57L));
+        assertEquals(ErrorMessages.WRONG_PERMISSION, ex.getMessage());
+
+        verify(commentRepository, never()).pinComment(anyLong());
     }
 
     @Test

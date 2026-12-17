@@ -196,6 +196,7 @@ public class ModerationArticleService {
     }
 
     public PageResponse<NonConfirmedArticleDto> getPendingArticlesForUser(Long id, int page, int size, String sortBy, String sortDirection) {
+        permissionValidator.validateIfUserIsAdminOrModerator();
         AppUser user = userService.getUserById(id);
         if (user == null) {
             throw new ResponseException(ErrorMessages.USER_NOT_EXITS);

@@ -14,31 +14,46 @@ import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 @Component
 public class ErrorLogFilter implements Filter {
     private static final Logger logger = LoggerFactory.getLogger(ErrorLogFilter.class);
+    private static final int MAX_BODY_LOG_BYTES = 1000;
+    private static final Set<String> SENSITIVE_HEADERS = Set.of("authorization", "cookie");
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
-        ContentCachingRequestWrapper wrappedRequest = new ContentCachingRequestWrapper((HttpServletRequest) request);
+        ContentCachingRequestWrapper wrappedRequest = new ContentCachingRequestWrapper(
+                (HttpServletRequest) request, MAX_BODY_LOG_BYTES);
         HttpServletResponse httpResponse = (HttpServletResponse) response;
 
         chain.doFilter(wrappedRequest, response);
 
         if (httpResponse.getStatus() == HttpServletResponse.SC_INTERNAL_SERVER_ERROR) {
-            logger.error("Error occurred while processing request: {} {}", wrappedRequest.getMethod(), wrappedRequest.getRequestURI());
-            logger.error("Request Headers: {}", getHeaders(wrappedRequest));
-            logger.error("Request Body: {}", new String(wrappedRequest.getContentAsByteArray()));
+            logger.error("Error occurred while processing request: {} {}",
+                    wrappedRequest.getMethod(), wrappedRequest.getRequestURI());
+            logger.error("Request Headers: {}", getRedactedHeaders(wrappedRequest));
+            logger.error("Request Body: {}", getRedactedBody(wrappedRequest));
         }
     }
 
-    private String getHeaders(HttpServletRequest request) {
+    private String getRedactedHeaders(HttpServletRequest request) {
         StringBuilder headers = new StringBuilder();
-        request.getHeaderNames().asIterator().forEachRemaining(headerName ->
-                headers.append(headerName).append(": ").append(request.getHeader(headerName)).append(", "));
+        request.getHeaderNames().asIterator().forEachRemaining(name -> {
+            String value = SENSITIVE_HEADERS.contains(name.toLowerCase()) ? "[REDACTED]" : request.getHeader(name);
+            headers.append(name).append(": ").append(value).append(", ");
+        });
         return headers.toString();
+    }
+
+    private String getRedactedBody(ContentCachingRequestWrapper request) {
+        byte[] buf = request.getContentAsByteArray();
+        if (buf.length == 0) return "";
+        String body = new String(buf, 0, Math.min(buf.length, MAX_BODY_LOG_BYTES), StandardCharsets.UTF_8);
+        return body.replaceAll("(?i)(\"password\"\\s*:\\s*\")([^\"]*)(\")", "$1[REDACTED]$3");
     }
 
     @Override

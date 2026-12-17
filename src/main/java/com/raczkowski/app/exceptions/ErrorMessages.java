@@ -117,6 +117,7 @@ public final class ErrorMessages {
      * Common
      */
     public static final String REQUIRED_TITLE_AND_DESCRIPTION = "Title and description is required";
+    public static final String INTERNAL_ERROR = "An unexpected error occurred. Please try again later.";
 
     /**
      * Limits

@@ -212,7 +212,7 @@ public class SubscriptionServiceTest {
         when(userRepository.getAppUserById(5L)).thenReturn(user);
 
         Subscription existing = mock(Subscription.class);
-        when(subscriptionRepository.findByUserId(5L)).thenReturn(Optional.of(existing));
+        when(subscriptionRepository.findByUserIdWithLock(5L)).thenReturn(Optional.of(existing));
 
         // When & Then
         ResponseException ex = assertThrows(ResponseException.class,
@@ -229,7 +229,7 @@ public class SubscriptionServiceTest {
         AppUser user = new AppUser();
         user.setId(10L);
         when(userRepository.getAppUserById(10L)).thenReturn(user);
-        when(subscriptionRepository.findByUserId(10L)).thenReturn(Optional.empty());
+        when(subscriptionRepository.findByUserIdWithLock(10L)).thenReturn(Optional.empty());
         when(subscriptionPlanRepository.getSubscriptionPlanBySubscriptionType(PremiumAccountRange.YEARLY))
                 .thenReturn(Optional.empty());
 
@@ -247,7 +247,7 @@ public class SubscriptionServiceTest {
         AppUser user = new AppUser();
         user.setId(20L);
         when(userRepository.getAppUserById(20L)).thenReturn(user);
-        when(subscriptionRepository.findByUserId(20L)).thenReturn(Optional.empty());
+        when(subscriptionRepository.findByUserIdWithLock(20L)).thenReturn(Optional.empty());
 
         SubscriptionPlan plan = new SubscriptionPlan();
         plan.setId(2L);
@@ -279,6 +279,65 @@ public class SubscriptionServiceTest {
         ArgumentCaptor<AppUser> userCaptor = ArgumentCaptor.forClass(AppUser.class);
         verify(userRepository).save(userCaptor.capture());
         assertEquals(AccountType.PREMIUM, userCaptor.getValue().getAccountType());
+    }
+
+    @Test
+    public void shouldReturnTrueWhenSubscriptionExistsAndIsActive() {
+        Subscription subscription = new Subscription();
+        subscription.setActive(true);
+        when(subscriptionRepository.findByUserId(1L)).thenReturn(Optional.of(subscription));
+
+        assertTrue(subscriptionService.isSubscriptionActive(1L));
+    }
+
+    @Test
+    public void shouldReturnFalseWhenSubscriptionExistsButIsInactive() {
+        Subscription subscription = new Subscription();
+        subscription.setActive(false);
+        when(subscriptionRepository.findByUserId(2L)).thenReturn(Optional.of(subscription));
+
+        assertFalse(subscriptionService.isSubscriptionActive(2L));
+    }
+
+    @Test
+    public void shouldReturnFalseWhenNoSubscriptionExists() {
+        when(subscriptionRepository.findByUserId(3L)).thenReturn(Optional.empty());
+
+        assertFalse(subscriptionService.isSubscriptionActive(3L));
+    }
+
+    @Test
+    public void shouldThrowWhenActivatingNonExistentSubscription() {
+        when(subscriptionRepository.findByUserId(55L)).thenReturn(Optional.empty());
+
+        ResponseException ex = assertThrows(ResponseException.class,
+                () -> subscriptionService.activateSubscription(55L));
+        assertEquals(ErrorMessages.USER_HAS_NO_SUBSCRIPTION, ex.getMessage());
+        verify(subscriptionRepository, never()).save(any());
+    }
+
+    @Test
+    public void shouldThrowWhenSubscriptionAlreadyActive() {
+        Subscription subscription = mock(Subscription.class);
+        when(subscription.isActive()).thenReturn(true);
+        when(subscriptionRepository.findByUserId(10L)).thenReturn(Optional.of(subscription));
+
+        ResponseException ex = assertThrows(ResponseException.class,
+                () -> subscriptionService.activateSubscription(10L));
+        assertEquals(ErrorMessages.PLAN_ALREADY_ACTIVATED, ex.getMessage());
+        verify(subscriptionRepository, never()).save(any());
+    }
+
+    @Test
+    public void shouldActivateInactiveSubscription() {
+        Subscription subscription = new Subscription();
+        subscription.setActive(false);
+        when(subscriptionRepository.findByUserId(20L)).thenReturn(Optional.of(subscription));
+
+        subscriptionService.activateSubscription(20L);
+
+        assertTrue(subscription.isActive());
+        verify(subscriptionRepository).save(subscription);
     }
 
     @Test

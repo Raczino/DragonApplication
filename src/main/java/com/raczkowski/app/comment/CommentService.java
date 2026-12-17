@@ -103,7 +103,7 @@ public class CommentService {
 
         AppUser user = userService.getLoggedUser();
 
-        if (!comment.getAppUser().getId().equals(user.getId()) || (!user.getUserRole().equals(UserRole.ADMIN) && !user.getUserRole().equals(UserRole.MODERATOR))) {
+        if (!comment.getAppUser().getId().equals(user.getId()) && (!user.getUserRole().equals(UserRole.ADMIN) && !user.getUserRole().equals(UserRole.MODERATOR))) {
             throw new ResponseException(ErrorMessages.WRONG_PERMISSION);
         }
 
@@ -137,6 +137,10 @@ public class CommentService {
     }
 
     public void pinComment(Long id) {
+        AppUser user = userService.getLoggedUser();
+        if (!user.getUserRole().equals(UserRole.ADMIN) && !user.getUserRole().equals(UserRole.MODERATOR)) {
+            throw new ResponseException(ErrorMessages.WRONG_PERMISSION);
+        }
         commentRepository.pinComment(id);
     }
 

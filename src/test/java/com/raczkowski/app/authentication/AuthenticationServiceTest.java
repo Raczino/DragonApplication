@@ -16,6 +16,8 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
+import org.springframework.security.authentication.BadCredentialsException;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -92,7 +94,7 @@ class AuthenticationServiceTest {
         Exception exception = assertThrows(Exception.class, () -> authenticationService.authenticate(request));
 
         //then
-        assertEquals(ErrorMessages.EMAIL_NOT_EXISTS, exception.getMessage());
+        assertEquals(ErrorMessages.INVALID_CREDENTIALS, exception.getMessage());
     }
 
     @Test
@@ -107,6 +109,22 @@ class AuthenticationServiceTest {
         //then
         assertEquals(ErrorMessages.EMAIL_AND_PASSWORD_CANNOT_BE_NULL, emailException.getMessage());
         assertEquals(ErrorMessages.EMAIL_AND_PASSWORD_CANNOT_BE_NULL, passwordException.getMessage());
+    }
+
+    @Test
+    public void shouldThrowWhenPasswordIsIncorrect() {
+        // given
+        AuthenticationRequest request = new AuthenticationRequest("user@example.com", "wrongpassword");
+
+        AppUser user = new AppUser();
+        user.setEmail("user@example.com");
+        when(userService.loadUserByUsername("user@example.com")).thenReturn(user);
+        when(authenticationManager.authenticate(any()))
+                .thenThrow(new BadCredentialsException("Bad credentials"));
+
+        // when & then
+        assertThrows(BadCredentialsException.class,
+                () -> authenticationService.authenticate(request));
     }
 
     @Test

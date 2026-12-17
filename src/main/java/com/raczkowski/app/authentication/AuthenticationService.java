@@ -32,7 +32,7 @@ public class AuthenticationService {
                 ).isAuthenticated();
                 return loginResponseMapper.toResponseDto(jwtUtil.generateToken(userDetails), userService.getUserByEmail(userDetails.getUsername()));
             }
-            throw new ResponseException(ErrorMessages.EMAIL_NOT_EXISTS);
+            throw new ResponseException(ErrorMessages.INVALID_CREDENTIALS);
         } else {
             throw new ResponseException(ErrorMessages.INVALID_CREDENTIALS);
         }

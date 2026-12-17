@@ -1,6 +1,7 @@
 package com.raczkowski.app.user;
 
 import com.raczkowski.app.accountPremium.service.SubscriptionService;
+import com.raczkowski.app.admin.common.PermissionValidator;
 import com.raczkowski.app.common.offset.SliceResponse;
 import com.raczkowski.app.dto.UserDto;
 import com.raczkowski.app.dto.UserDtoAssembler;
@@ -17,6 +18,7 @@ public class userController {
     private final UserService userService;
     private final UserDtoAssembler userDtoAssembler;
     private final SubscriptionService subscriptionService;
+    private final PermissionValidator permissionValidator;
 
     @GetMapping("/get")
     ResponseEntity<UserDto> getUserById(@RequestParam Long id) {
@@ -25,8 +27,8 @@ public class userController {
     }
 
     @GetMapping("/get/logged")
-    ResponseEntity<AppUser> getLoggedUser() {
-        return ResponseEntity.ok(userService.getLoggedUser());
+    ResponseEntity<UserDto> getLoggedUser() {
+        return ResponseEntity.ok(userDtoAssembler.assemble(userService.getLoggedUser()));
     }
 
     @PostMapping("/{userId}/follow")
@@ -64,11 +66,13 @@ public class userController {
 
     @PostMapping("/save")
     public void createSubscriptionForUser(@RequestParam Long id, @RequestParam PremiumAccountRange type) {
+        permissionValidator.validateOperatorOrAdmin();
         subscriptionService.createSubscriptionForUser(id, type);
     }
 
     @PostMapping("/activate/subscription")
     public void activate(@RequestParam Long id) {
+        permissionValidator.validateOperatorOrAdmin();
         subscriptionService.activateSubscription(id);
     }
 }
