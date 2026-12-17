@@ -3,9 +3,11 @@ package com.raczkowski.app.accountPremium.service;
 import com.raczkowski.app.accountPremium.entity.PlanPrice;
 import com.raczkowski.app.accountPremium.entity.PlanPriceHistory;
 import com.raczkowski.app.accountPremium.entity.Subscription;
+import com.raczkowski.app.accountPremium.entity.SubscriptionHistory;
 import com.raczkowski.app.accountPremium.entity.SubscriptionPlan;
 import com.raczkowski.app.accountPremium.repository.PlanPriceHistoryRepository;
 import com.raczkowski.app.accountPremium.repository.PlanPriceRepository;
+import com.raczkowski.app.accountPremium.repository.SubscriptionHistoryRepository;
 import com.raczkowski.app.accountPremium.repository.SubscriptionPlanRepository;
 import com.raczkowski.app.accountPremium.repository.SubscriptionRepository;
 import com.raczkowski.app.dto.PlanPriceDto;
@@ -37,6 +39,7 @@ import java.util.stream.Collectors;
 public class SubscriptionService {
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionPlanRepository subscriptionPlanRepository;
+    private final SubscriptionHistoryRepository subscriptionHistoryRepository;
     private final UserRepository userRepository;
     private final SubscriptionPlanDtoMapper subscriptionPlanDtoMapper;
     private final PlanPriceRepository planPriceRepository;
@@ -105,7 +108,7 @@ public class SubscriptionService {
                 subscriptionPlan,
                 ZonedDateTime.now(ZoneOffset.UTC),
                 ZonedDateTime.now(ZoneOffset.UTC).plusDays(subscriptionPlan.getDurationDays()),
-                false
+                true
         ));
 
         user.setAccountType(AccountType.PREMIUM);
@@ -129,7 +132,39 @@ public class SubscriptionService {
     @Transactional
     public void checkDeactivatedSubscription() {
         ZonedDateTime nowMinute = ZonedDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MINUTES);
-        subscriptionRepository.deactivateExpiredSubscription(nowMinute);
+        subscriptionRepository.findExpiredActiveSubscriptionsWithLock(nowMinute).forEach(s -> {
+            s.setActive(false);
+            s.getUser().setAccountType(AccountType.BASIC);
+        });
+    }
+
+    @Transactional
+    public void renewSubscription(Long userId, PremiumAccountRange premiumAccountType) {
+        Subscription subscription = subscriptionRepository.findByUserIdWithLock(userId)
+                .orElseThrow(() -> new ResponseException(ErrorMessages.USER_HAS_NO_SUBSCRIPTION));
+
+        SubscriptionPlan subscriptionPlan = subscriptionPlanRepository.getSubscriptionPlanBySubscriptionType(premiumAccountType)
+                .orElseThrow(() -> new ResponseException(ErrorMessages.SUBSCRIPTION_NOT_FOUND));
+
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+
+        subscriptionHistoryRepository.save(new SubscriptionHistory(
+                userId,
+                subscription.getSubscriptionPlan(),
+                subscription.getStartDate(),
+                subscription.getEndDate(),
+                now
+        ));
+
+        subscription.setSubscriptionPlan(subscriptionPlan);
+        subscription.setStartDate(now);
+        subscription.setEndDate(now.plusDays(subscriptionPlan.getDurationDays()));
+        subscription.setActive(true);
+        subscriptionRepository.save(subscription);
+
+        AppUser user = subscription.getUser();
+        user.setAccountType(AccountType.PREMIUM);
+        userRepository.save(user);
     }
 
     public boolean isSubscriptionActive(Long userId) {

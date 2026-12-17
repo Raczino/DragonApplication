@@ -68,4 +68,5 @@ public interface UserRepository extends JpaRepository<AppUser, Long> {
             """)
     boolean findFollowUserById(@Param("loggedUserId") Long loggedUserId,
                                @Param("userId") Long userId);
+
 }

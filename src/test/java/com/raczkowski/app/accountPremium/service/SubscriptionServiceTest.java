@@ -3,9 +3,11 @@ package com.raczkowski.app.accountPremium.service;
 import com.raczkowski.app.accountPremium.entity.PlanPrice;
 import com.raczkowski.app.accountPremium.entity.PlanPriceHistory;
 import com.raczkowski.app.accountPremium.entity.Subscription;
+import com.raczkowski.app.accountPremium.entity.SubscriptionHistory;
 import com.raczkowski.app.accountPremium.entity.SubscriptionPlan;
 import com.raczkowski.app.accountPremium.repository.PlanPriceHistoryRepository;
 import com.raczkowski.app.accountPremium.repository.PlanPriceRepository;
+import com.raczkowski.app.accountPremium.repository.SubscriptionHistoryRepository;
 import com.raczkowski.app.accountPremium.repository.SubscriptionPlanRepository;
 import com.raczkowski.app.accountPremium.repository.SubscriptionRepository;
 import com.raczkowski.app.dto.SubscriptionPlanDto;
@@ -54,6 +56,9 @@ public class SubscriptionServiceTest {
 
     @Mock
     private PlanPriceHistoryRepository planPriceHistoryRepository;
+
+    @Mock
+    private SubscriptionHistoryRepository subscriptionHistoryRepository;
 
     @InjectMocks
     private SubscriptionService subscriptionService;
@@ -262,7 +267,7 @@ public class SubscriptionServiceTest {
 
         assertSame(user, saved.getUser());
         assertSame(plan, saved.getSubscriptionPlan());
-        assertFalse(saved.isActive());
+        assertTrue(saved.isActive());
         assertNotNull(saved.getStartDate());
         assertNotNull(saved.getEndDate());
         long days = ChronoUnit.DAYS.between(
@@ -274,5 +279,158 @@ public class SubscriptionServiceTest {
         ArgumentCaptor<AppUser> userCaptor = ArgumentCaptor.forClass(AppUser.class);
         verify(userRepository).save(userCaptor.capture());
         assertEquals(AccountType.PREMIUM, userCaptor.getValue().getAccountType());
+    }
+
+    @Test
+    public void shouldDeactivateExpiredSubscriptionsAndResetAccountType() {
+        // Given
+        AppUser user = new AppUser();
+        user.setId(1L);
+        user.setAccountType(AccountType.PREMIUM);
+
+        Subscription subscription = mock(Subscription.class);
+        when(subscription.getUser()).thenReturn(user);
+
+        when(subscriptionRepository.findExpiredActiveSubscriptionsWithLock(any()))
+                .thenReturn(List.of(subscription));
+
+        // When
+        subscriptionService.checkDeactivatedSubscription();
+
+        // Then
+        verify(subscription).setActive(false);
+        assertEquals(AccountType.BASIC, user.getAccountType());
+    }
+
+    @Test
+    public void shouldDoNothingWhenNoExpiredSubscriptions() {
+        // Given
+        when(subscriptionRepository.findExpiredActiveSubscriptionsWithLock(any()))
+                .thenReturn(List.of());
+
+        // When
+        subscriptionService.checkDeactivatedSubscription();
+
+        // Then
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    public void shouldThrowWhenRenewingNonExistentSubscription() {
+        // Given
+        when(subscriptionRepository.findByUserIdWithLock(99L)).thenReturn(Optional.empty());
+
+        // When & Then
+        ResponseException ex = assertThrows(ResponseException.class,
+                () -> subscriptionService.renewSubscription(99L, PremiumAccountRange.MONTHLY));
+        assertEquals(ErrorMessages.USER_HAS_NO_SUBSCRIPTION, ex.getMessage());
+        verifyNoInteractions(subscriptionHistoryRepository);
+    }
+
+    @Test
+    public void shouldThrowWhenRenewingWithMissingPlan() {
+        // Given
+        Subscription existing = mock(Subscription.class);
+        when(subscriptionRepository.findByUserIdWithLock(5L)).thenReturn(Optional.of(existing));
+        when(subscriptionPlanRepository.getSubscriptionPlanBySubscriptionType(PremiumAccountRange.YEARLY))
+                .thenReturn(Optional.empty());
+
+        // When & Then
+        ResponseException ex = assertThrows(ResponseException.class,
+                () -> subscriptionService.renewSubscription(5L, PremiumAccountRange.YEARLY));
+        assertEquals(ErrorMessages.SUBSCRIPTION_NOT_FOUND, ex.getMessage());
+        verifyNoInteractions(subscriptionHistoryRepository);
+    }
+
+    @Test
+    public void shouldArchiveOldSubscriptionAndActivateNewOne() {
+        // Given
+        AppUser user = new AppUser();
+        user.setId(5L);
+        user.setAccountType(AccountType.BASIC);
+
+        SubscriptionPlan oldPlan = new SubscriptionPlan();
+        oldPlan.setId(1L);
+        oldPlan.setSubscriptionType(PremiumAccountRange.MONTHLY);
+        oldPlan.setDurationDays(30);
+
+        ZonedDateTime oldStart = ZonedDateTime.now(ZoneOffset.UTC).minusDays(60);
+        ZonedDateTime oldEnd = ZonedDateTime.now(ZoneOffset.UTC).minusDays(30);
+
+        Subscription existing = mock(Subscription.class);
+        when(existing.getUser()).thenReturn(user);
+        when(existing.getSubscriptionPlan()).thenReturn(oldPlan);
+        when(existing.getStartDate()).thenReturn(oldStart);
+        when(existing.getEndDate()).thenReturn(oldEnd);
+
+        when(subscriptionRepository.findByUserIdWithLock(5L)).thenReturn(Optional.of(existing));
+
+        SubscriptionPlan newPlan = new SubscriptionPlan();
+        newPlan.setId(2L);
+        newPlan.setSubscriptionType(PremiumAccountRange.YEARLY);
+        newPlan.setDurationDays(365);
+
+        when(subscriptionPlanRepository.getSubscriptionPlanBySubscriptionType(PremiumAccountRange.YEARLY))
+                .thenReturn(Optional.of(newPlan));
+
+        // When
+        subscriptionService.renewSubscription(5L, PremiumAccountRange.YEARLY);
+
+        // Then
+        ArgumentCaptor<SubscriptionHistory> historyCaptor = ArgumentCaptor.forClass(SubscriptionHistory.class);
+        verify(subscriptionHistoryRepository).save(historyCaptor.capture());
+        SubscriptionHistory history = historyCaptor.getValue();
+        assertEquals(5L, history.getUserId());
+        assertSame(oldPlan, history.getSubscriptionPlan());
+        assertEquals(oldStart, history.getStartDate());
+        assertEquals(oldEnd, history.getEndDate());
+        assertNotNull(history.getArchivedAt());
+
+        verify(existing).setSubscriptionPlan(newPlan);
+        verify(existing).setActive(true);
+        verify(existing).setStartDate(any());
+        verify(existing).setEndDate(any());
+        verify(subscriptionRepository).save(existing);
+
+        assertEquals(AccountType.PREMIUM, user.getAccountType());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    public void shouldExtendEndDateByNewPlanDuration() {
+        // Given
+        AppUser user = new AppUser();
+        user.setId(7L);
+
+        SubscriptionPlan oldPlan = new SubscriptionPlan();
+        oldPlan.setDurationDays(30);
+
+        Subscription existing = mock(Subscription.class);
+        when(existing.getUser()).thenReturn(user);
+        when(existing.getSubscriptionPlan()).thenReturn(oldPlan);
+        when(existing.getStartDate()).thenReturn(ZonedDateTime.now(ZoneOffset.UTC).minusDays(30));
+        when(existing.getEndDate()).thenReturn(ZonedDateTime.now(ZoneOffset.UTC).minusDays(1));
+
+        when(subscriptionRepository.findByUserIdWithLock(7L)).thenReturn(Optional.of(existing));
+
+        SubscriptionPlan yearPlan = new SubscriptionPlan();
+        yearPlan.setId(3L);
+        yearPlan.setDurationDays(365);
+        yearPlan.setSubscriptionType(PremiumAccountRange.YEARLY);
+
+        when(subscriptionPlanRepository.getSubscriptionPlanBySubscriptionType(PremiumAccountRange.YEARLY))
+                .thenReturn(Optional.of(yearPlan));
+
+        // When
+        subscriptionService.renewSubscription(7L, PremiumAccountRange.YEARLY);
+
+        // Then
+        ArgumentCaptor<ZonedDateTime> endDateCaptor = ArgumentCaptor.forClass(ZonedDateTime.class);
+        verify(existing).setEndDate(endDateCaptor.capture());
+        long days = ChronoUnit.DAYS.between(
+                ZonedDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS),
+                endDateCaptor.getValue().truncatedTo(ChronoUnit.DAYS)
+        );
+        assertEquals(365, days);
     }
 }
