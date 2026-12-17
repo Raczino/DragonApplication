@@ -22,11 +22,14 @@ import com.stripe.model.checkout.Session;
 import com.stripe.net.Webhook;
 import com.stripe.param.checkout.SessionCreateParams;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Optional;
@@ -34,6 +37,7 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class StripeService {
+    private static final Logger log = LoggerFactory.getLogger(StripeService.class);
     private final PlanPriceRepository planPriceRepository;
     private final SubscriptionPlanRepository subscriptionPlanRepository;
     private final SubscriptionRepository subscriptionRepository;
@@ -59,6 +63,7 @@ public class StripeService {
 
         long amountInSmallestUnit = planPrice.getAmount()
                 .multiply(BigDecimal.valueOf(100))
+                .setScale(0, RoundingMode.HALF_UP)
                 .longValue();
 
         try {
@@ -95,7 +100,8 @@ public class StripeService {
 
             return session.getUrl();
         } catch (com.stripe.exception.StripeException e) {
-            throw new ResponseException("Failed to create checkout session: " + e.getMessage());
+            log.error("Failed to create Stripe checkout session for user {}", user.getId(), e);
+            throw new ResponseException(ErrorMessages.INTERNAL_ERROR);
         }
     }
 

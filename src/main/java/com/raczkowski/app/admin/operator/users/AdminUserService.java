@@ -33,14 +33,16 @@ public class AdminUserService {
         boolean isUserAdmin = permissionValidator.validateAdmin();
         UserRole userRole = invokeUserRole(permissionRequest.getId());
 
+        UserRole newRole = permissionRequest.getUserRole();
         if (!isUserAdmin) {
-            if (userRole.equals(UserRole.ADMIN) || userRole.equals(UserRole.MODERATOR)) {
+            if (userRole.equals(UserRole.ADMIN) || userRole.equals(UserRole.MODERATOR)
+                    || newRole.equals(UserRole.ADMIN) || newRole.equals(UserRole.MODERATOR)) {
                 throw new ResponseException(ErrorMessages.WRONG_PERMISSION);
             } else {
-                userService.updateAppUserByUserRole(permissionRequest.getId(), permissionRequest.getUserRole());
+                userService.updateAppUserByUserRole(permissionRequest.getId(), newRole);
             }
         } else {
-            userService.updateAppUserByUserRole(permissionRequest.getId(), permissionRequest.getUserRole());
+            userService.updateAppUserByUserRole(permissionRequest.getId(), newRole);
         }
         if (permissionRequest.getUserRole().equals(UserRole.MODERATOR)) {
             moderatorStatisticService.createStatisticForUser(permissionRequest.getId());
@@ -54,7 +56,7 @@ public class AdminUserService {
             throw new ResponseException(ErrorMessages.USER_NOT_EXITS);
         }
         if (!isUserAdmin) {
-            if (userRole.equals(UserRole.ADMIN)) {
+            if (userRole.equals(UserRole.ADMIN) || userRole.equals(UserRole.MODERATOR)) {
                 throw new ResponseException(ErrorMessages.WRONG_PERMISSION);
             } else {
                 userService.blockUser(id, ZonedDateTime.now(ZoneOffset.UTC));
