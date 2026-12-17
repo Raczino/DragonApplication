@@ -95,11 +95,10 @@ public class AdminUserServiceTest {
 
         verify(userService, never()).updateAppUserByUserRole(anyLong(), any());
         verify(moderationStatisticService, never()).createStatisticForUser(anyLong());
-        verify(req, never()).getUserRole();
     }
 
     @Test
-    public void shouldChangePermissionAsNonAdminWhenTargetIsNotPrivilegedAndCreateStatsIfBecomesModerator() {
+    public void shouldThrowWhenNonAdminPromotesUserToModerator() {
         // Given
         when(permissionValidator.validateAdmin()).thenReturn(false);
 
@@ -112,12 +111,31 @@ public class AdminUserServiceTest {
         target.setUserRole(UserRole.USER);
         when(userService.getUserById(13L)).thenReturn(target);
 
-        // When
-        adminUserService.changeUserPermission(req);
+        // When & Then
+        ResponseException ex = assertThrows(ResponseException.class,
+                () -> adminUserService.changeUserPermission(req));
+        assertEquals(ErrorMessages.WRONG_PERMISSION, ex.getMessage());
 
-        // Then
-        verify(userService).updateAppUserByUserRole(13L, UserRole.MODERATOR);
-        verify(moderationStatisticService).createStatisticForUser(13L);
+        verify(userService, never()).updateAppUserByUserRole(anyLong(), any());
+        verify(moderationStatisticService, never()).createStatisticForUser(anyLong());
+    }
+
+    @Test
+    public void shouldThrowWhenNonAdminBlocksModerator() {
+        // Given
+        when(permissionValidator.validateAdmin()).thenReturn(false);
+
+        AppUser target = new AppUser();
+        target.setId(25L);
+        target.setUserRole(UserRole.MODERATOR);
+        when(userService.getUserById(25L)).thenReturn(target);
+
+        // When & Then
+        ResponseException ex = assertThrows(ResponseException.class,
+                () -> adminUserService.blockUser(25L));
+        assertEquals(ErrorMessages.WRONG_PERMISSION, ex.getMessage());
+
+        verify(userService, never()).blockUser(anyLong(), any());
     }
 
     @Test
