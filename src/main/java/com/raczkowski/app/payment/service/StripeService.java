@@ -99,6 +99,7 @@ public class StripeService {
         }
     }
 
+    @Transactional
     public void handleWebhookEvent(String payload, String sigHeader) {
         Event event;
         try {
@@ -142,7 +143,6 @@ public class StripeService {
 
         if (subscriptionRepository.findByUserId(userId).isEmpty()) {
             subscriptionService.createSubscriptionForUser(userId, planType);
-            subscriptionService.activateSubscription(userId);
         } else {
             subscriptionService.renewSubscription(userId, planType);
         }

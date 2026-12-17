@@ -1,6 +1,5 @@
 package com.raczkowski.app.user;
 
-import com.raczkowski.app.enums.AccountType;
 import com.raczkowski.app.enums.UserRole;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -70,16 +69,4 @@ public interface UserRepository extends JpaRepository<AppUser, Long> {
     boolean findFollowUserById(@Param("loggedUserId") Long loggedUserId,
                                @Param("userId") Long userId);
 
-    @Transactional
-    @Modifying(clearAutomatically = true)
-    @Query("""
-            UPDATE AppUser u
-               SET u.accountType = :accountType
-             WHERE u.id IN (
-                 SELECT s.user.id FROM Subscription s
-                  WHERE s.endDate <= :nowMinute AND s.active = true
-             )
-            """)
-    void resetAccountTypeForExpiredSubscriptions(@Param("nowMinute") ZonedDateTime nowMinute,
-                                                 @Param("accountType") AccountType accountType);
 }

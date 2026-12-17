@@ -108,7 +108,7 @@ public class SubscriptionService {
                 subscriptionPlan,
                 ZonedDateTime.now(ZoneOffset.UTC),
                 ZonedDateTime.now(ZoneOffset.UTC).plusDays(subscriptionPlan.getDurationDays()),
-                false
+                true
         ));
 
         user.setAccountType(AccountType.PREMIUM);
@@ -132,13 +132,15 @@ public class SubscriptionService {
     @Transactional
     public void checkDeactivatedSubscription() {
         ZonedDateTime nowMinute = ZonedDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MINUTES);
-        userRepository.resetAccountTypeForExpiredSubscriptions(nowMinute, AccountType.BASIC);
-        subscriptionRepository.deactivateExpiredSubscription(nowMinute);
+        subscriptionRepository.findExpiredActiveSubscriptionsWithLock(nowMinute).forEach(s -> {
+            s.setActive(false);
+            s.getUser().setAccountType(AccountType.BASIC);
+        });
     }
 
     @Transactional
     public void renewSubscription(Long userId, PremiumAccountRange premiumAccountType) {
-        Subscription subscription = subscriptionRepository.findByUserId(userId)
+        Subscription subscription = subscriptionRepository.findByUserIdWithLock(userId)
                 .orElseThrow(() -> new ResponseException(ErrorMessages.USER_HAS_NO_SUBSCRIPTION));
 
         SubscriptionPlan subscriptionPlan = subscriptionPlanRepository.getSubscriptionPlanBySubscriptionType(premiumAccountType)
