@@ -150,6 +150,20 @@ class ArticleRequestValidatorTest {
     }
 
     @Test
+    void shouldAcceptOnlyCoverUploadedToThisServer() {
+        ArticleRequest request = new ArticleRequest("Valid Title", "Valid content with enough length.");
+        request.setContentHtml("<p>Valid content HTML</p>");
+        when(featureLimitHelperService.canUseFeature(user.getId(), FeatureKeys.ARTICLE_COUNT_PER_WEEK)).thenReturn(true);
+        when(featureLimitHelperService.getFeaturesLimits(user.getId())).thenReturn(createValidLimits());
+
+        request.setCoverUrl("/api/v1/images/00000000-0000-0000-0000-000000000000.jpg");
+        articleRequestValidator.validateArticleRequest(request, user);
+
+        request.setCoverUrl("https://example.com/a.jpg");
+        assertThrows(ResponseException.class, () -> articleRequestValidator.validateArticleRequest(request, user));
+    }
+
+    @Test
     void shouldPassValidationWithFutureScheduledDate() {
         // given
         ArticleRequest request = new ArticleRequest("Valid Title", "Valid content with enough length.");

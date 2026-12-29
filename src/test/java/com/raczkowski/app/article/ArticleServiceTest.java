@@ -38,6 +38,9 @@ public class ArticleServiceTest {
     private UserService userService;
     @Mock
     private ArticleRequestValidator articleRequestValidator;
+
+    @Mock
+    private ArticleImagesValidator articleImagesValidator;
     @Mock
     private HashtagService hashtagService;
     @Mock
@@ -316,6 +319,29 @@ public class ArticleServiceTest {
                 eq("New Content"),
                 any(ZonedDateTime.class)
         );
+    }
+
+    @Test
+    void shouldKeepChangeOrRemoveCoverOnUpdate() {
+        AppUser user = new AppUser();
+        user.setId(1L);
+        Article article = new Article();
+        article.setAppUser(user);
+        when(articleRepository.findArticleById(1L)).thenReturn(article);
+        when(userService.getLoggedUser()).thenReturn(user);
+
+        ArticleRequest articleRequest = new ArticleRequest("T", "C");
+        articleRequest.setId(1L);
+        articleService.updateArticle(articleRequest);
+        verify(articleRepository, never()).updateCover(any(), any());
+
+        articleRequest.setCoverUrl("/api/v1/images/a.jpg");
+        articleService.updateArticle(articleRequest);
+        verify(articleRepository).updateCover(1L, "/api/v1/images/a.jpg");
+
+        articleRequest.setCoverUrl("");
+        articleService.updateArticle(articleRequest);
+        verify(articleRepository).updateCover(1L, null);
     }
 
     @Test

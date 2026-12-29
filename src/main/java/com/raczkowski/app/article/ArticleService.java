@@ -43,6 +43,7 @@ public class ArticleService {
     private final DeletedArticleService deletedArticleService;
     private final HashtagService hashtagService;
     private final ArticleRequestValidator articleRequestValidator;
+    private final ArticleImagesValidator articleImagesValidator;
     private final ArticleToConfirmRepository articleToConfirmRepository;
     private final FeatureLimitHelperService featureLimitHelperService;
     private final ArticleDtoMapper articleDtoMapper;
@@ -54,6 +55,8 @@ public class ArticleService {
     public ArticleToConfirm create(ArticleRequest request) {
         AppUser user = userService.getLoggedUser();
         articleRequestValidator.validateArticleRequest(request, user);
+        articleImagesValidator.validate(request.getContent(), null, user);
+        articleImagesValidator.validate(request.getContentHtml(), null, user);
 
         ArticleToConfirm articleToConfirm = new ArticleToConfirm(
                 request.getTitle(),
@@ -64,6 +67,8 @@ public class ArticleService {
                 ArticleStatus.PENDING,
                 user
         );
+
+        articleToConfirm.setCoverUrl(emptyToNull(request.getCoverUrl()));
 
         if (request.getHashtags() != null) {
             Set<Hashtag> hashtags = hashtagService.parseHashtags(request.getHashtags());
@@ -152,6 +157,7 @@ public class ArticleService {
         }
     }
 
+    @Transactional
     public void updateArticle(ArticleRequest articleRequest) {
         AppUser user = userService.getLoggedUser();
         articleRequestValidator.validateArticleRequest(articleRequest, user);
@@ -162,6 +168,7 @@ public class ArticleService {
         } else if (!article.getAppUser().getId().equals(user.getId())) {
             throw new ResponseException(ErrorMessages.WRONG_PERMISSION);
         }
+        articleImagesValidator.validate(articleRequest.getContent(), article.getContent(), user);
 
         if (articleRequest.getTitle() == null) {
             articleRepository.updateArticle(
@@ -184,6 +191,15 @@ public class ArticleService {
                     articleRequest.getContent(),
                     ZonedDateTime.now(ZoneOffset.UTC));
         }
+
+        // No field keeps the cover, an empty one removes it.
+        if (articleRequest.getCoverUrl() != null) {
+            articleRepository.updateCover(articleRequest.getId(), emptyToNull(articleRequest.getCoverUrl()));
+        }
+    }
+
+    private String emptyToNull(String value) {
+        return value == null || value.isEmpty() ? null : value;
     }
 
     public boolean isArticleLiked(Article article, AppUser user) {

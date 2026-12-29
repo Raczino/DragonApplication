@@ -38,6 +38,7 @@ public class DeletedArticleService {
                     user,
                     article.getCommentsCount()
             );
+            deletedArticle.setCoverUrl(article.getCoverUrl());
             deletedArticleRepository.save(deletedArticle);
         } else {
             throw new ResponseException(ErrorMessages.ARTICLE_ID_NOT_EXISTS);

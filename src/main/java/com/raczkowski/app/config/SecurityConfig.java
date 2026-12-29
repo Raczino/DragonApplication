@@ -4,6 +4,7 @@ package com.raczkowski.app.config;
 import com.raczkowski.app.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -45,6 +46,8 @@ public class SecurityConfig {
                 .antMatchers(AUTH_WHITELIST)
                 .permitAll()
                 .antMatchers("/ws/**")
+                .permitAll()
+                .antMatchers(HttpMethod.GET, "/api/v1/images/*")
                 .permitAll()
                 .anyRequest()
                 .authenticated()

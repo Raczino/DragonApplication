@@ -54,6 +54,11 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, JpaSpec
 
     @Transactional
     @Modifying
+    @Query("UPDATE Article c SET c.coverUrl = :coverUrl WHERE c.id = :id")
+    void updateCover(@Param("id") Long id, @Param("coverUrl") String coverUrl);
+
+    @Transactional
+    @Modifying
     @Query("UPDATE Article c " +
             "SET c.isPinned = true, c.pinnedBy = :user WHERE c.id = :id")
     void pinArticle(@Param("id") Long id, AppUser user);

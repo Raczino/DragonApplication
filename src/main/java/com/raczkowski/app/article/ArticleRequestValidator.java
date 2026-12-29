@@ -3,6 +3,7 @@ package com.raczkowski.app.article;
 import com.raczkowski.app.accountPremium.FeatureKeys;
 import com.raczkowski.app.exceptions.ErrorMessages;
 import com.raczkowski.app.exceptions.ResponseException;
+import com.raczkowski.app.images.ImageService;
 import com.raczkowski.app.limits.FeatureLimitHelperService;
 import com.raczkowski.app.limits.Limits;
 import com.raczkowski.app.user.AppUser;
@@ -31,6 +32,11 @@ public class ArticleRequestValidator {
 
         validateLength("Title", request.getTitle().length(), limit.getArticleTitleMinLength(), limit.getArticleContentMaxLength());
         validateLength("Content", request.getContent().length(), limit.getCommentContentMinLength(), limit.getArticleContentMaxLength());
+
+        String coverUrl = request.getCoverUrl();
+        if (coverUrl != null && !coverUrl.isEmpty() && !ImageService.isImageUrl(coverUrl)) {
+            throw new ResponseException(ErrorMessages.WRONG_COVER_URL);
+        }
 
         if (request.getHashtags() != null) {
             if (request.getHashtags().length() > limit.getArticleContentMaxLength()) {

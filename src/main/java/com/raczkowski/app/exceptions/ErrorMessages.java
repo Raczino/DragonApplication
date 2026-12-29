@@ -123,4 +123,14 @@ public final class ErrorMessages {
      * Limits
      */
     public static final String LIMIT_REACHED = "You have reached the weekly limit. If you need more actions buy premium account.";
+
+    /**
+     * Images
+     */
+    public static final String IMAGE_IS_EMPTY = "Image file is empty";
+    public static final String IMAGE_TOO_LARGE = "Image is too large. Maximum size is 5 MB";
+    public static final String IMAGE_WRONG_TYPE = "Only JPG, PNG and WebP images are allowed";
+    public static final String IMAGES_REQUIRE_PREMIUM = "Images in the article text require a premium account";
+    public static final String TOO_MANY_IMAGES = "Too many images in the article. Maximum is: ";
+    public static final String WRONG_COVER_URL = "Cover must be an image uploaded to this server";
 }

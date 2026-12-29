@@ -36,6 +36,8 @@ public class DeletedArticle {
     @Column(columnDefinition = "TEXT")
     private String contentHtml;
 
+    private String coverUrl;
+
     private ZonedDateTime postedDate;
 
     @ManyToOne(fetch = LAZY, optional = false)

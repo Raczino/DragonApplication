@@ -27,6 +27,15 @@ spring:
   redis:
     host: ${SPRING_REDIS_HOST:localhost}
     port: ${SPRING_REDIS_PORT:6379}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+      resolve-lazily: true
+
+images:
+  storage: local
+  directory: ${IMAGES_DIRECTORY:uploads/images}
 
 stripe:
   secret-key: ${STRIPE_SECRET_KEY}

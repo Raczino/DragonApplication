@@ -86,6 +86,7 @@ public class ModerationArticleService {
                 Optional.ofNullable(articleToConfirm.getHashtags()).orElseGet(Collections::emptySet)
         );
         article.setHashtags(tags);
+        article.setCoverUrl(articleToConfirm.getCoverUrl());
 
         article.setStatus(articleToConfirm.getScheduledForDate() != null
                 ? ArticleStatus.SCHEDULED
@@ -122,6 +123,7 @@ public class ModerationArticleService {
                 ZonedDateTime.now(ZoneOffset.UTC),
                 user
         );
+        rejectedArticle.setCoverUrl(articleToConfirm.getCoverUrl());
         rejectedArticleRepository.save(rejectedArticle);
         notificationService.sendNotification(NotificationType.ARTICLE_REJECT,
                 String.valueOf(rejectedArticle.getAppUser().getId()),

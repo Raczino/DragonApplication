@@ -18,6 +18,7 @@ public class ArticleRequest {
     private Long id;
     private String hashtags;
     private ZonedDateTime scheduledForDate;
+    private String coverUrl;
 
     public ArticleRequest(String title, String content) {
         this.title = title;

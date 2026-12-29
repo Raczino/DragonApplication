@@ -17,6 +17,7 @@ public class ArticleDto {
     private String title;
     private String content;
     private String contentHtml;
+    private String coverUrl;
     private ZonedDateTime postedDate;
     private int likesCount;
     private int commentsCount;

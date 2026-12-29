@@ -36,6 +36,8 @@ public class RejectedArticle {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String contentHtml;
 
+    private String coverUrl;
+
     @Column(nullable = false)
     private ZonedDateTime postedDate;
 
