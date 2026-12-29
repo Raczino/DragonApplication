@@ -1,6 +1,7 @@
 package com.raczkowski.app.user;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.raczkowski.app.enums.AccountType;
 import com.raczkowski.app.enums.UserRole;
@@ -44,6 +45,7 @@ public class AppUser implements UserDetails {
 
     private String email;
 
+    @JsonIgnore
     private String password;
 
     private String description;
