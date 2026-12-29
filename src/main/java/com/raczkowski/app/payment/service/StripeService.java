@@ -118,11 +118,14 @@ public class StripeService {
             return;
         }
 
+        Session session;
         Optional<StripeObject> stripeObject = event.getDataObjectDeserializer().getObject();
-        if (stripeObject.isEmpty()) {
-            return;
+        if (stripeObject.isPresent()) {
+            session = (Session) stripeObject.get();
+        } else {
+            session = com.stripe.net.ApiResource.GSON.fromJson(
+                    event.getDataObjectDeserializer().getRawJson(), Session.class);
         }
-        Session session = (Session) stripeObject.get();
 
         Optional<PaymentRecord> recordOpt = paymentRecordRepository.findByStripeSessionId(session.getId());
         if (recordOpt.isPresent() && recordOpt.get().getStatus() == PaymentStatus.COMPLETED) {
