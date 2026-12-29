@@ -110,6 +110,14 @@ public class ArticleService {
 
     @Transactional
     public void removeArticle(Long id) {
+        AppUser user = userService.getLoggedUser();
+        Article article = articleRepository.findArticleById(id);
+        if (article == null) {
+            throw new ResponseException(ErrorMessages.ARTICLE_ID_NOT_EXISTS);
+        }
+        if (!article.getAppUser().getId().equals(user.getId())) {
+            throw new ResponseException(ErrorMessages.WRONG_PERMISSION);
+        }
         deletedArticleService.deleteArticle(id, ArticleStatus.DELETED, null);
     }
 

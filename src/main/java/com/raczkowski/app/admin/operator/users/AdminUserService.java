@@ -35,8 +35,8 @@ public class AdminUserService {
 
         UserRole newRole = permissionRequest.getUserRole();
         if (!isUserAdmin) {
-            if (userRole.equals(UserRole.ADMIN) || userRole.equals(UserRole.MODERATOR)
-                    || newRole.equals(UserRole.ADMIN) || newRole.equals(UserRole.MODERATOR)) {
+            if (userRole.equals(UserRole.ADMIN) || userRole.equals(UserRole.MODERATOR) || userRole.equals(UserRole.OPERATOR)
+                    || newRole.equals(UserRole.ADMIN) || newRole.equals(UserRole.MODERATOR) || newRole.equals(UserRole.OPERATOR)) {
                 throw new ResponseException(ErrorMessages.WRONG_PERMISSION);
             } else {
                 userService.updateAppUserByUserRole(permissionRequest.getId(), newRole);

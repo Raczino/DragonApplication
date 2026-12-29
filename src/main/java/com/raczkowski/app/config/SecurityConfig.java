@@ -78,7 +78,9 @@ public class SecurityConfig {
             final UserDetails userDetails = userService.loadUserByUsername(email);
             return User.withUsername(userDetails.getUsername())
                     .password(userDetails.getPassword())
-                    .authorities(userDetails.getAuthorities()).build();
+                    .authorities(userDetails.getAuthorities())
+                    .accountLocked(!userDetails.isAccountNonLocked())
+                    .build();
         };
     }
 }
