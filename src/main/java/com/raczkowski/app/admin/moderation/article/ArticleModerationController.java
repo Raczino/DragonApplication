@@ -77,6 +77,11 @@ public class ArticleModerationController {
         moderationArticleService.pinArticle(id);
     }
 
+    @PostMapping("/unpin/article")
+    public void unpinArticle(@RequestParam Long id) {
+        moderationArticleService.unpinArticle(id);
+    }
+
     @GetMapping("/get/article/from/user")
     public ResponseEntity<PageResponse<NonConfirmedArticleDto>> getPendingArticlesForUser(
             @RequestParam Long id, @RequestParam(name = "page", defaultValue = "1") int page,

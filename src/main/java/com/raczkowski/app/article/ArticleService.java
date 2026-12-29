@@ -194,6 +194,10 @@ public class ArticleService {
         articleRepository.pinArticle(id, user);
     }
 
+    public void unpinArticle(Long id) {
+        articleRepository.unpinArticle(id);
+    }
+
     public int getArticlesCountForUser(AppUser appUser) {
         return articleRepository.findAllByAppUser(appUser).size();
     }

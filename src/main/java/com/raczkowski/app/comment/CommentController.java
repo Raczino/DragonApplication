@@ -55,4 +55,9 @@ public class CommentController {
     void pinComment(@RequestParam Long id) {
         commentService.pinComment(id);
     }
+
+    @PostMapping("/unpin")
+    void unpinComment(@RequestParam Long id) {
+        commentService.unpinComment(id);
+    }
 }

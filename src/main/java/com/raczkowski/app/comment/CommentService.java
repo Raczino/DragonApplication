@@ -144,6 +144,17 @@ public class CommentService {
         commentRepository.pinComment(id);
     }
 
+    public void unpinComment(Long id) {
+        AppUser user = userService.getLoggedUser();
+        if (!user.getUserRole().equals(UserRole.ADMIN) && !user.getUserRole().equals(UserRole.OPERATOR)) {
+            throw new ResponseException(ErrorMessages.WRONG_PERMISSION);
+        }
+        if (commentRepository.findCommentById(id) == null) {
+            throw new ResponseException(ErrorMessages.COMMENT_NOT_EXISTS);
+        }
+        commentRepository.unpinComment(id);
+    }
+
     public PageResponse<CommentDto> getCommentsForUser(Long userId, int pageNumber, int pageSize) {
         AppUser user = userService.getUserById(userId);
 

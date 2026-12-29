@@ -195,6 +195,15 @@ public class ModerationArticleService {
         moderationStatisticService.articlePinnedCounterIncrease(user.getId());
     }
 
+    public void unpinArticle(Long id) {
+        permissionValidator.validateOperatorOrAdmin();
+        if (articleService.getArticleByID(id) == null) {
+            throw new ResponseException(ErrorMessages.ARTICLE_ID_NOT_EXISTS);
+        }
+
+        articleService.unpinArticle(id);
+    }
+
     public PageResponse<NonConfirmedArticleDto> getPendingArticlesForUser(Long id, int page, int size, String sortBy, String sortDirection) {
         permissionValidator.validateIfUserIsAdminOrModerator();
         AppUser user = userService.getUserById(id);
